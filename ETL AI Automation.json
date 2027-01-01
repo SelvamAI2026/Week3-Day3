@@ -1,0 +1,698 @@
+{
+  "name": "ETL AI Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "File Upload",
+        "formDescription": "Upload the data",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "File Upload",
+              "fieldType": "file"
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        -272,
+        -80
+      ],
+      "id": "071094c6-bd66-4d9a-a27e-99c233334cec",
+      "name": "CSV Upload",
+      "webhookId": "eb4ab9a3-8aa9-49b5-a9d1-f7477beac31f"
+    },
+    {
+      "parameters": {
+        "binaryPropertyName": "File_Upload",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -48,
+        -80
+      ],
+      "id": "1d197410-d149-416e-9d1b-94ed1ec709b4",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=  Clean this product master row and return ONLY a JSON object.\n\nRow data: {{ JSON.stringify($json) }}\n\nRules:\n- ProductCode: Convert to string. Preserve the original product code.\n- ProductName: Convert to UPPERCASE and remove unnecessary spaces.\n- AlternateProductCodes: Preserve the original value.\n- UnitDescription: If empty, set UNKNOWN.\n- Classification: Preserve the original value. If empty, set UNKNOWN.\n- Brand: Convert to UPPERCASE.\n- Department: If empty, set UNKNOWN.\n- Class: Preserve the original value. If empty, set UNKNOWN.\n- SubClass: Preserve the original value. If empty, set UNKNOWN.\n- Purchaseprice: Convert to numeric value.\n- PurchaseUnit: Convert to numeric value.\n- PurchaseTax: Allow only GST5 or GST18. Convert to uppercase.\n- Salesprice: Convert to numeric value.\n- SalesUnit: Convert to numeric value.\n- SalesTax: Allow only GST5 or GST18. Convert to uppercase.\n- MRP: Convert to numeric value.\n- DoNotCheckStock: Convert YES/NO to true/false.\n- AcceptRate: Convert YES/NO to true/false.\n- IsBillable: Convert YES/NO to true/false.\n- IsActive: Convert YES/NO to true/false.\n- EANCode: Preserve as a string to avoid losing barcode digits.\n- TaxCategory/HSN CODE: Preserve the HSN code as a string.\n- If any field is missing or empty, use null unless a specific default is mentioned above.\n- Do not change product prices, GST rates, HSN codes or barcodes.\n- Do not invent missing information.\n- Maintain the original field names.\n\nReturn ONLY valid raw JSON.\nNo explanation. No markdown. No additional text.",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        176,
+        -80
+      ],
+      "id": "62bf4b1d-15ce-4cea-8da4-a2afd2f4d6c5",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        64,
+        128
+      ],
+      "id": "046cf105-04ca-42ba-9a98-f9bf81205195",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "rOxAD7dVySCaznkd",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nconst cleanedItems = [];\n\nfor (let i = 0; i < items.length; i++) {\n    try {\n        // Get AI output\n        let rawText = items[i].json.text;\n\n        // Check empty output\n        if (!rawText) {\n            throw new Error(\"Empty AI output\");\n        }\n\n        // If output is already an object, use it directly\n        let product;\n\n        if (typeof rawText === \"object\") {\n            product = rawText;\n        } else {\n            // Remove markdown code fences if present\n            rawText = rawText\n                .replace(/```json/gi, \"\")\n                .replace(/```/g, \"\")\n                .trim();\n\n            // Parse JSON string\n            product = JSON.parse(rawText);\n        }\n\n        // Validate parsed data\n        if (\n            typeof product !== \"object\" ||\n            product === null ||\n            Array.isArray(product)\n        ) {\n            throw new Error(\"Invalid product JSON object\");\n        }\n\n        // Add clean product record\n        cleanedItems.push({\n            json: product\n        });\n\n    } catch (error) {\n        // Keep error details for failed records\n        cleanedItems.push({\n            json: {\n                error: true,\n                itemNumber: i + 1,\n                message: error.message,\n                originalData: items[i].json.text\n            }\n        });\n    }\n}\n\n// Return all parsed product records\nreturn cleanedItems;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        -80
+      ],
+      "id": "0a07523c-2f49-408a-9992-823e1b3aac3d",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        752,
+        -80
+      ],
+      "id": "c0e22905-d080-41b2-a57f-9cd6d1ba7f24",
+      "name": "Convert to File"
+    }
+  ],
+  "pinData": {
+    "Code in JavaScript": [
+      {
+        "json": {
+          "ProductCode": "1",
+          "ProductName": "CLASSIC GOATMILK SOAP",
+          "AlternateProductCodes": null,
+          "UnitDescription": "PCS",
+          "Classification": null,
+          "Brand": "VILVAH",
+          "Department": "SOAP",
+          "Class": null,
+          "SubClass": null,
+          "Purchaseprice": 260,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST5",
+          "Salesprice": 420,
+          "SalesUnit": 1,
+          "SalesTax": "GST5",
+          "MRP": 420,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112290013",
+          "TaxCategory/HSN CODE": "34013090"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "2",
+          "ProductName": "CLASSIC ROSE GOATMILK SOAP",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "SOAP",
+          "Purchaseprice": 278.58,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST5",
+          "Salesprice": 450,
+          "SalesUnit": 1,
+          "SalesTax": "GST5",
+          "MRP": 450,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112290020",
+          "TaxCategory/HSN CODE": "34013090"
+        },
+        "pairedItem": {
+          "item": 1
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "3",
+          "ProductName": "TOMATO AND PINK CLAY SOAP",
+          "AlternateProductCodes": null,
+          "UnitDescription": "PCS",
+          "Classification": null,
+          "Brand": "VILVAH",
+          "Department": "SOAP",
+          "Class": null,
+          "SubClass": null,
+          "Purchaseprice": 216.67,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST5",
+          "Salesprice": 350,
+          "SalesUnit": 1,
+          "SalesTax": "GST5",
+          "MRP": 350,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112290051",
+          "TaxCategory/HSN CODE": "34013090"
+        },
+        "pairedItem": {
+          "item": 2
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "4",
+          "ProductName": "CUCUMBER,CURD AND MINT SOAP",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "SOAP",
+          "Purchaseprice": 216.67,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST5",
+          "Salesprice": 350,
+          "SalesUnit": 1,
+          "SalesTax": "GST5",
+          "MRP": 350,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112290075",
+          "TaxCategory/HSN CODE": "34013090",
+          "AlternateProductCodes": null,
+          "Classification": null,
+          "Class": null,
+          "SubClass": null
+        },
+        "pairedItem": {
+          "item": 3
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "5",
+          "ProductName": "WILDROSE FACEMASK",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "FACE MASK",
+          "Purchaseprice": 302.97,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 550,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 550,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112290266",
+          "TaxCategory/HSN CODE": "33049990"
+        },
+        "pairedItem": {
+          "item": 4
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "6",
+          "ProductName": "ALOVERA GEL",
+          "AlternateProductCodes": null,
+          "UnitDescription": "PCS",
+          "Classification": null,
+          "Brand": "VILVAH",
+          "Department": "GEL",
+          "Class": null,
+          "SubClass": null,
+          "Purchaseprice": 214.83,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 390,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 390,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112290419",
+          "TaxCategory/HSN CODE": "33049990"
+        },
+        "pairedItem": {
+          "item": 5
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "7",
+          "ProductName": "UNDER EYE CREAM",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "CREAM",
+          "Purchaseprice": 325,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 590,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 590,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112290402",
+          "TaxCategory/HSN CODE": "33042000",
+          "AlternateProductCodes": null,
+          "Classification": null,
+          "Class": null,
+          "SubClass": null
+        },
+        "pairedItem": {
+          "item": 6
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "8",
+          "ProductName": "DEO SHOT - ROSE & VANILLA",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "SOLID PERFUME",
+          "Purchaseprice": 159.74,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 290,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 290,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112290723",
+          "TaxCategory/HSN CODE": "33072000"
+        },
+        "pairedItem": {
+          "item": 7
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "9",
+          "ProductName": "ULTRA MOISTURISING CREAM",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "CREAM",
+          "Purchaseprice": 435.17,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 790,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 790,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112291355",
+          "TaxCategory/HSN CODE": "33049990",
+          "AlternateProductCodes": null,
+          "Classification": null,
+          "Class": null,
+          "SubClass": null
+        },
+        "pairedItem": {
+          "item": 8
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "10",
+          "ProductName": "GOAT MILK BODY WASH",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "BODY WASH",
+          "Purchaseprice": 302.97,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 550,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 550,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112292215",
+          "TaxCategory/HSN CODE": "34012000"
+        },
+        "pairedItem": {
+          "item": 9
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "11",
+          "ProductName": "FOOT CREAM",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "CREAM",
+          "Purchaseprice": 217.59,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 395,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 395,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112291782",
+          "TaxCategory/HSN CODE": "33049990",
+          "AlternateProductCodes": null,
+          "Classification": null,
+          "Class": null,
+          "SubClass": null
+        },
+        "pairedItem": {
+          "item": 10
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "13",
+          "ProductName": "MILK DROPS BRIGHTENING SERUM 20ML",
+          "AlternateProductCodes": null,
+          "UnitDescription": "PCS",
+          "Classification": null,
+          "Brand": "VILVAH",
+          "Department": "FACE SERUM",
+          "Class": null,
+          "SubClass": null,
+          "Purchaseprice": 352.54,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 640,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 640,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112291805",
+          "TaxCategory/HSN CODE": "33049990"
+        },
+        "pairedItem": {
+          "item": 11
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "14",
+          "ProductName": "MELT-IN-MILK SUNSCREEN SPF 50",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "SUNSCREEN",
+          "Purchaseprice": 329.96,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 599,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 599,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112291874",
+          "TaxCategory/HSN CODE": "33049930"
+        },
+        "pairedItem": {
+          "item": 12
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "15",
+          "ProductName": "MILK MUD MASK",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "FACE MASK",
+          "Purchaseprice": 274.87,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 499,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 499,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112291881",
+          "TaxCategory/HSN CODE": "33049990"
+        },
+        "pairedItem": {
+          "item": 13
+        }
+      },
+      {
+        "json": {
+          "﻿ProductCode": "16",
+          "ProductName": "COOKIE N CREAM BODY POLISH",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "BODY SCRUB",
+          "Purchaseprice": 412.58,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 749,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 749,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112292017",
+          "TaxCategory/HSN CODE": "33049990"
+        },
+        "pairedItem": {
+          "item": 14
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "17",
+          "ProductName": "COOKIE N CREAM BODY MASK",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "BODY MASK",
+          "Purchaseprice": 385.04,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 699,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 699,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112292024",
+          "TaxCategory/HSN CODE": "33049990"
+        },
+        "pairedItem": {
+          "item": 15
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "19",
+          "ProductName": "MILK LIP BALM SPF 30",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "LIP BALM",
+          "Purchaseprice": 192.8,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 350,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 350,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112292109",
+          "TaxCategory/HSN CODE": "33041000"
+        },
+        "pairedItem": {
+          "item": 16
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "20",
+          "ProductName": "MILK BODY LOTION",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "BODY LOTION",
+          "Purchaseprice": 358.05,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 650,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 650,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112292116",
+          "TaxCategory/HSN CODE": "33049990",
+          "AlternateProductCodes": null,
+          "Classification": null,
+          "Class": null,
+          "SubClass": null
+        },
+        "pairedItem": {
+          "item": 17
+        }
+      },
+      {
+        "json": {
+          "ProductCode": "21",
+          "ProductName": "MILK POWDER FACE WASH",
+          "UnitDescription": "PCS",
+          "Brand": "VILVAH",
+          "Department": "FACE WASH",
+          "Purchaseprice": 274.87,
+          "PurchaseUnit": 1,
+          "PurchaseTax": "GST18",
+          "Salesprice": 499,
+          "SalesUnit": 1,
+          "SalesTax": "GST18",
+          "MRP": 499,
+          "DoNotCheckStock": false,
+          "AcceptRate": false,
+          "IsBillable": true,
+          "IsActive": true,
+          "EANCode": "8906112292123",
+          "TaxCategory/HSN CODE": "33049110"
+        },
+        "pairedItem": {
+          "item": 18
+        }
+      }
+    ]
+  },
+  "connections": {
+    "CSV Upload": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "038563ea-69e2-4e6e-8e50-2d19b82e785a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "13bc842a2debb8c38c067036a38819b0bc34d795b4b8cad8ec4d97b91df2e86c"
+  },
+  "nodeGroups": [],
+  "id": "TK8IGfDMh6CHMEE8",
+  "tags": []
+}
